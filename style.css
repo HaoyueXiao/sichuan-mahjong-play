@@ -129,6 +129,13 @@ img.tile.last { outline: 2.5px solid var(--red); outline-offset: -2px; animation
 #hand img.tile.drawn { margin-left: calc(var(--tw) * 0.35); }
 #hand img.tile.fresh { transform: translateY(-12%); box-shadow: 0 0 0 3px var(--good), 0 4px 8px rgba(0, 0, 0, 0.5); }
 #mymelds { display: flex; gap: 4px; flex: none; align-items: flex-end; }
+#hand img.tile { touch-action: none; }
+#hand img.tile.drag { transition: none; position: relative; z-index: 6; box-shadow: 0 8px 14px rgba(0, 0, 0, 0.55); }
+#hand img.tile.before { box-shadow: -4px 0 0 var(--gold); }
+#hand img.tile.after { box-shadow: 4px 0 0 var(--gold); }
+#myinfo button.sort { margin-top: 5px; padding: 0.2em 0.9em; font-size: 13px; border-radius: 999px; }
+#center button.more { padding: 0.15em 0.7em; font-size: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18);
+  white-space: nowrap; flex: none; }
 
 .bubble { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none;
   font-size: 30px; font-weight: 900; color: #fff; text-shadow: 0 2px 6px #000, 0 0 14px var(--red);

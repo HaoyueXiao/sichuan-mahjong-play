@@ -21,6 +21,8 @@ const SUITS = "mps";
 // Milliseconds a frame stays on the table before the next one, by its slowest event.
 const DELAY = { DRAW: 320, DISCARD: 680, PUNG: 1000, KONG_EXPOSED: 1000, KONG_CONCEALED: 1000, KONG_ADDED: 1000,
   WIN_DRAW: 1700, WIN_DISCARD: 1700, WIN_ROB: 1700, EXCHANGE: 2000, VOID: 1300, END: 600 };
+// How fast the agents' moves are shown: a factor on DELAY; 0 shows them almost at once.
+const SPEEDS = [3, 2, 1, 0];
 const KONGS = ["KONG_EXPOSED", "KONG_CONCEALED", "KONG_ADDED"];
 const WINS = ["WIN_DRAW", "WIN_DISCARD", "WIN_ROB"];
 
@@ -40,9 +42,9 @@ const TEXT = {
     hands: "已打局数", total: "总分", mean: "场均", wins: "胡牌局数",
     start: "开始第 {n} 局", resume: "继续第 {n} 局",
     howTitle: "怎么玩",
-    how: "每局一副牌，打完自动记录。所有人按同样的顺序打同样的牌，所以可以和 AI、和其他人直接比。想打几局都行，中途退出也没关系，下次回来接着打。",
+    how: "每局的牌都是随机发的，打完自动记录，还会告诉你 AI 坐在你的位置打同一副牌能得多少分。想打几局都行，中途退出也没关系，下次回来接着打。",
     board: "排行榜", player: "玩家", refCol: "AI 同牌场均", rate: "胡牌率", count: "局数",
-    boardNote: "“AI 同牌场均”是 AI 坐在你的位置、打同样的牌时的场均得分。",
+    boardNote: "“AI 同牌场均”是 AI 坐在你的位置、打你打过的那些牌时的场均得分。",
     noBoard: "还没有人打完一局。",
     rules: "规则", other: "换个名字", lang: "English",
     feedback: "留言", feedbackPh: "bug、建议、吐槽都行", send: "发送", thanks: "收到，谢谢！",
@@ -50,14 +52,15 @@ const TEXT = {
     suits: ["万", "筒", "条"],
     ranks: "一二三四五六七八九",
     dealer: "庄", voidOf: "缺{s}", won: "已胡", wall: "剩 {n} 张", deal: "第 {n} 局",
-    fast: "快进", normal: "正常速度", exit: "退出",
+    speeds: ["AI 速度：慢", "AI 速度：中", "AI 速度：快", "AI 速度：极快"], exit: "退出",
+    more: "+30 秒", sort: "理牌",
     pick: "换三张：选三张同一花色的牌（{n}/3）",
     confirm: "确定",
     chooseVoid: "定缺：选一门不要的花色",
     tiles: "{n} 张",
     yourTurn: "轮到你出牌",
-    mustVoid: "轮到你：先打完缺的{s}",
-    tapHint: "点一下选中，再点一下打出",
+    mustVoid: "先打缺的{s}",
+    tapHint: "点一下选中，再点一下打出；按住拖动可以摆牌",
     asked: "{who}打出{tile}",
     robbed: "{who}补杠{tile}，可以抢杠",
     waiting: "",
@@ -87,7 +90,8 @@ const TEXT = {
       "杠：暗杠没胡的每人给 2 分，补杠每人给 1 分，明杠点杠的人给 2 分。",
       "牌摸完时：花猪（手里还有缺门的牌）给每个不是花猪的未胡玩家 16 分；没下叫的给下叫的玩家他能胡的最大牌型的分；花猪和没下叫的要把收到的杠钱退回去。",
       "没有的规则：天胡地胡、海底捞月、金钩钓、带幺九、过手胡的限制、呼叫转移。",
-      "倒计时：换三张 {ex} 秒，定缺 {vo} 秒，出牌 {tu} 秒，碰杠胡 {re} 秒。超时系统代打：能胡就胡，出牌打刚摸的那张，其他情况过。",
+      "倒计时：换三张 {ex} 秒，定缺 {vo} 秒，出牌 {tu} 秒，碰杠胡 {re} 秒。需要多想可以点“+30 秒”。超时系统代打：能胡就胡，出牌打刚摸的那张，其他情况过。",
+      "手牌可以按住拖动自己摆，点“理牌”按花色和数字重新排好。右上角可以调 AI 出牌的速度。",
     ],
   },
   en: {
@@ -103,7 +107,7 @@ const TEXT = {
     hands: "Hands played", total: "Total", mean: "Per hand", wins: "Hands won",
     start: "Start hand {n}", resume: "Continue hand {n}",
     howTitle: "How it works",
-    how: "One deal per hand; the result is saved when the hand ends. Everybody gets the same deals in the same order, so your score compares directly with the AI and with other people. Play as many hands as you like. You can leave at any time and continue later.",
+    how: "Every hand is a new random deal. The result is saved when the hand ends, and you are told what the AI scores in your seat on the same deal. Play as many hands as you like. You can leave at any time and continue later.",
     board: "Leaderboard", player: "Player", refCol: "AI, same deals", rate: "Win rate", count: "Hands",
     boardNote: "\"AI, same deals\" is the mean score of the AI in your seat on the deals you played.",
     noBoard: "Nobody has finished a hand yet.",
@@ -113,14 +117,15 @@ const TEXT = {
     suits: ["characters", "dots", "bamboo"],
     ranks: "123456789",
     dealer: "Dealer", voidOf: "no {s}", won: "Won", wall: "{n} tiles left", deal: "Hand {n}",
-    fast: "Faster", normal: "Normal speed", exit: "Leave",
+    speeds: ["AI speed: slow", "AI speed: medium", "AI speed: fast", "AI speed: instant"], exit: "Leave",
+    more: "+30 s", sort: "Sort",
     pick: "Exchange: pick three tiles of one suit ({n}/3)",
     confirm: "Confirm",
     chooseVoid: "Choose the suit you give up",
     tiles: "{n} tiles",
     yourTurn: "Your turn",
-    mustVoid: "Your turn: discard your {s} first",
-    tapHint: "Tap a tile to select it, tap again to discard",
+    mustVoid: "Discard your {s} first",
+    tapHint: "Tap a tile to select it, tap again to discard; drag to rearrange",
     asked: "{who} discarded {tile}",
     robbed: "{who} adds {tile} to a pung: you can rob it",
     waiting: "",
@@ -152,7 +157,8 @@ const TEXT = {
       "Kongs: a concealed kong gets 2 points from everybody who has not won, an added kong 1 point from each of them, an exposed kong 2 points from the discarder.",
       "When the wall is empty: a flower pig (still holding void tiles) pays 16 points to every other player who has not won and is no pig; a player who is not ready pays every ready player the value of that player's best win; pigs and players who are not ready return the kong payments they received.",
       "Not in these rules: heavenly and earthly hands, last-tile bonuses, the single-tile wait, terminals in every set, the restriction on winning after passing a win, the transfer of kong payments.",
-      "Clock: exchange {ex} s, void suit {vo} s, your turn {tu} s, a claim {re} s. When time is up the system plays for you: it wins if it can, discards the tile just drawn, and passes otherwise.",
+      "Clock: exchange {ex} s, void suit {vo} s, your turn {tu} s, a claim {re} s. Tap \"+30 s\" for more time. When time is up the system plays for you: it wins if it can, discards the tile just drawn, and passes otherwise.",
+      "Drag the tiles of your hand to arrange them; \"Sort\" orders them by suit and rank again. The button at the top right sets how fast the AI players move.",
     ],
   },
 };
@@ -171,7 +177,11 @@ const state = {
   shown: [],          // the tiles of the hand in the order they are displayed
   mark: -1,           // the seat whose latest discard is marked
   final: null,        // the reply that ended the hand
-  fast: false,
+  speed: Number(localStorage.getItem("scmj.speed") || 1),  // index into SPEEDS
+  manual: false,      // the person has arranged the hand: it is not sorted for them any more
+  press: null,        // the tile of the hand that a finger or the mouse holds
+  gone: [],           // places in `shown` of the tiles that the decision on its way gives away
+  clockStart: 0,
   deadline: 0,
   timer: 0,
 };
@@ -198,9 +208,20 @@ function el(tag, cls, text) {
   return e;
 }
 
-function button(text, cls, onclick) {
+/* A button. A tap is taken from the pointer events, because a browser may give no click for
+   the second of two fast taps at one place; the click still serves the keyboard. */
+function button(text, cls, action) {
   const b = el("button", cls, text);
-  b.onclick = onclick;
+  let down = false, tapped = 0;
+  b.onpointerdown = () => { down = true; };
+  b.onpointerleave = b.onpointercancel = () => { down = false; };
+  b.onpointerup = (e) => {
+    if (!down || b.disabled) return;
+    down = false;
+    tapped = Date.now();
+    action(e);
+  };
+  b.onclick = (e) => { if (Date.now() - tapped > 500) action(e); };
   return b;
 }
 
@@ -333,7 +354,7 @@ function renderLobby() {
       const box = stats.appendChild(el("div", "stat"));
       box.append(el("b", cls, value), el("span", "", label));
     }
-    card.append(button(T(s.in_progress ? "resume" : "start", { n: s.next_deal + 1 }), "primary big", openTable));
+    card.append(button(T(s.in_progress ? "resume" : "start", { n: s.next_hand }), "primary big", openTable));
     const row = card.appendChild(el("div", "row"));
     row.style.marginTop = "10px";
     row.append(button(T("rules"), "", showRules), button(T("other"), "link", () => {
@@ -417,6 +438,9 @@ async function openTable() {
   state.final = null;
   state.queue = [];
   state.sel = [];
+  state.shown = [];
+  state.manual = false;
+  state.press = null;
   state.mark = -1;
   const epoch = ++state.epoch;
   layout();
@@ -439,6 +463,10 @@ async function pump() {
   const epoch = state.epoch;
   state.pumping = true;
   while (state.queue.length && epoch === state.epoch) {
+    // The table is not redrawn under a tile that is being dragged.
+    while (state.press && Date.now() - state.press.at < 5000 && epoch === state.epoch) await sleep(40);
+    state.press = null;
+    if (epoch !== state.epoch) break;
     const view = state.queue.shift();
     show(view);
     if (state.queue.length) await sleep(frameDelay(view));
@@ -447,26 +475,36 @@ async function pump() {
   if (epoch !== state.epoch) return;
   const view = state.view;
   if (view.over && state.final) {
-    await sleep(state.fast ? 300 : 1200);
+    await sleep(SPEEDS[state.speed] ? 1200 : 300);
     if (epoch === state.epoch) showResult();
   } else if (view.to_act) startClock(view.limit);
 }
 
 function frameDelay(view) {
+  const factor = SPEEDS[state.speed];
   let ms = 0;
   for (const e of view.events) {
     const own = e.player === 0 && (e.type === "DISCARD" || e.type === "DRAW");  // the person saw it happen
-    ms = Math.max(ms, own ? 260 : DELAY[e.type] || 300);
+    const think = e.type === "DRAW" ? 0.75 + 0.5 * Math.random() : 1;  // an agent does not always take the same time
+    ms = Math.max(ms, own ? 260 : (DELAY[e.type] || 300) * (factor || 1) * think);
   }
-  return state.fast ? Math.min(ms, 220) : ms;
+  return factor ? ms : Math.min(ms, 200);
 }
 
 // ------------------------------------------------------------------ table: clock
 
 function startClock(seconds) {
   stopClock();
-  state.deadline = Date.now() + seconds * 1000;
+  state.clockStart = Date.now();
+  state.deadline = state.clockStart + seconds * 1000;
   state.timer = setInterval(tick, 200);
+  tick();
+}
+
+// The person asks for more time: 30 seconds, up to two minutes on the clock.
+function moreTime() {
+  if (!state.timer) return;
+  state.deadline = Math.min(state.deadline + 30000, Date.now() + 120000);
   tick();
 }
 
@@ -492,12 +530,13 @@ function tick() {
 
 // ------------------------------------------------------------------ table: decisions
 
-async function send(actions) {
+async function send(actions, gone = []) {
   const view = state.view;
   if (state.busy || !view || !view.to_act) return;
   state.busy = true;
+  state.gone = gone;
   const epoch = state.epoch;
-  const think = Math.max(0, (Date.now() - state.deadline) / 1000 + view.limit);  // seconds on the clock
+  const think = state.timer ? (Date.now() - state.clockStart) / 1000 : 0;  // seconds the clock has run
   const body = { name: state.name, deal: view.deal, decision: view.decision, think: Number(think.toFixed(2)) };
   if (actions) body.actions = actions;
   else body.timeout = true;
@@ -522,7 +561,7 @@ function onTile(i) {
   const t = state.shown[i];
   if (view.phase === "TURN") {
     if (!view.legal.includes(t)) return;
-    if (state.sel[0] === i) return send([t]);
+    if (state.sel[0] === i) return send([t], [i]);
     state.sel = [i];
   } else if (view.phase === "EXCHANGE") {
     const at = state.sel.indexOf(i);
@@ -557,8 +596,12 @@ function show(view) {
 
   const top = table.appendChild(el("div"));
   top.id = "top";
-  top.append(el("b", "", T("deal", { n: view.deal + 1 })), el("span", "", T("wall", { n: view.wall })), el("span", "grow"),
-    button(T(state.fast ? "normal" : "fast"), "", (e) => { state.fast = !state.fast; e.target.textContent = T(state.fast ? "normal" : "fast"); }),
+  top.append(el("b", "", T("deal", { n: view.number })), el("span", "", T("wall", { n: view.wall })), el("span", "grow"),
+    button(T("speeds")[state.speed], "", (e) => {
+      state.speed = (state.speed + 1) % SPEEDS.length;
+      localStorage.setItem("scmj.speed", state.speed);
+      e.currentTarget.textContent = T("speeds")[state.speed];
+    }),
     button(T("rules"), "", showRules), button(T("exit"), "", openLobby));
 
   const panels = [];
@@ -582,6 +625,7 @@ function show(view) {
   const msg = center.appendChild(el("span", "", message(view)));
   msg.id = "msg";
   if (view.trigger && view.to_act) center.append(tileImg(view.trigger.tile, "s"));
+  if (view.to_act) center.append(button(T("more"), "more", moreTime));
 
   const me = table.appendChild(el("div"));
   me.id = "me";
@@ -591,25 +635,15 @@ function show(view) {
   row.id = "myrow";
   panels[0] = row.appendChild(seatPanel(view, 0));
   panels[0].id = "myinfo";
+  if (!view.seats[0].won) panels[0].append(button(T("sort"), "sort", sortHand));
   const hand = row.appendChild(el("div"));
   hand.id = "hand";
   const melds = row.appendChild(el("div"));
   melds.id = "mymelds";
   for (const m of view.seats[0].melds) melds.append(meldBox(m, "m"));
 
-  // The hand: the void suit at the right end, the tile just drawn apart from the rest.
-  const mine = view.seats[0];
-  const tiles = view.hand.filter((t) => suitOf(t) !== mine.void).concat(view.hand.filter((t) => suitOf(t) === mine.void));
-  if (view.drawn >= 0) tiles.push(tiles.splice(tiles.lastIndexOf(view.drawn), 1)[0]);
-  state.shown = tiles;
-  const fresh = view.phase === "VOID" ? [...view.exchange.in] : [];  // mark the tiles that the exchange brought
-  tiles.forEach((t, i) => {
-    const img = hand.appendChild(tileImg(t));
-    if (view.drawn >= 0 && i === tiles.length - 1) img.classList.add("drawn");
-    const at = fresh.indexOf(t);
-    if (at >= 0) { fresh.splice(at, 1); img.classList.add("fresh"); }
-    img.onclick = () => onTile(i);
-  });
+  state.shown = arrange(view);
+  state.gone = [];
 
   // What just happened: a call over the seat, and the points that changed hands.
   for (const e of view.events) {
@@ -622,7 +656,108 @@ function show(view) {
     const change = seat.score - before.seats[r].score;
     if (change) panels[r].append(el("div", "delta " + signClass(change), signed(change)));
   });
+  drawHand();
+}
+
+/* The hand in the order it is shown. It is sorted by suit and rank with the void suit at the
+   right end, until the person moves a tile: from then on the tiles stay where they are and
+   new ones go to the right end. The tile just drawn is the last one either way. */
+function arrange(view) {
+  if (!state.manual) {
+    const v = view.seats[0].void;
+    const tiles = view.hand.filter((t) => suitOf(t) !== v).concat(view.hand.filter((t) => suitOf(t) === v));
+    if (view.drawn >= 0) tiles.push(tiles.splice(tiles.lastIndexOf(view.drawn), 1)[0]);
+    return tiles;
+  }
+  // Of two equal tiles, the one that the person gave away is the one that leaves its place.
+  const rest = [...view.hand], tiles = [];
+  for (const t of state.shown.filter((_, i) => !state.gone.includes(i))) {
+    const at = rest.indexOf(t);
+    if (at >= 0) tiles.push(rest.splice(at, 1)[0]);
+  }
+  return tiles.concat(rest);
+}
+
+function drawHand() {
+  const view = state.view, hand = document.getElementById("hand");
+  if (!view || !hand) return;
+  hand.replaceChildren();
+  const tiles = state.shown;
+  const fresh = view.phase === "VOID" ? [...view.exchange.in] : [];  // mark the tiles that the exchange brought
+  tiles.forEach((t, i) => {
+    const img = hand.appendChild(tileImg(t));
+    if (t === view.drawn && i === tiles.length - 1) img.classList.add("drawn");
+    const at = fresh.indexOf(t);
+    if (at >= 0) { fresh.splice(at, 1); img.classList.add("fresh"); }
+    img.onpointerdown = (e) => pressTile(e, i);
+  });
   refresh();
+}
+
+// The button that sorts the hand again after the person has arranged it.
+function sortHand() {
+  if (state.press || !state.view) return;
+  state.manual = false;
+  state.sel = [];
+  state.shown = arrange(state.view);
+  drawHand();
+}
+
+/* A tile of the hand is tapped, or dragged to another place. All distances are in the coordinates of the table, which is
+   turned by a quarter on a phone held upright. */
+function pressTile(e, i) {
+  if (e.button > 0 || state.press) return;
+  const img = e.currentTarget;
+  state.press = { i, to: i, id: e.pointerId, x: e.clientX, y: e.clientY, img, moved: false, at: Date.now() };
+  img.setPointerCapture(e.pointerId);
+  img.onpointermove = dragTile;
+  img.onpointerup = img.onpointercancel = dropTile;
+}
+
+function dragTile(e) {
+  const p = state.press;
+  if (!p || e.pointerId !== p.id) return;
+  moveTile(p, e);
+}
+
+// Put the held tile where the pointer is and find the place it would be dropped at.
+function moveTile(p, e) {
+  const turned = app.classList.contains("rot");
+  const along = turned ? e.clientY - p.y : e.clientX - p.x;
+  const across = turned ? p.x - e.clientX : e.clientY - p.y;
+  if (!p.moved && Math.hypot(along, across) < 8) return;
+  p.moved = true;
+  p.at = Date.now();
+  p.img.classList.add("drag");
+  p.img.style.transform = `translate(${along}px, ${across}px) scale(1.06)`;
+  // The tile goes before the first other tile whose middle is to the right of its own middle.
+  const others = [...p.img.parentNode.children].filter((x) => x !== p.img);
+  const middle = p.img.offsetLeft + p.img.offsetWidth / 2 + along;
+  p.to = others.filter((x) => x.offsetLeft + x.offsetWidth / 2 < middle).length;
+  others.forEach((x, j) => {
+    x.classList.toggle("before", j === p.to);
+    x.classList.toggle("after", p.to === others.length && j === others.length - 1);
+  });
+}
+
+function dropTile(e) {
+  const p = state.press;
+  if (!p || e.pointerId !== p.id) return;
+  state.press = null;
+  p.img.onpointermove = p.img.onpointerup = p.img.onpointercancel = null;
+  if (e.type === "pointerup") moveTile(p, e);  // the tile is dropped where the pointer was let go
+  if (!p.moved) {
+    if (e.type === "pointerup") onTile(p.i);  // it did not move: a tap
+    return;
+  }
+  if (e.type === "pointerup" && p.to !== p.i) {
+    const order = state.shown.map((t, j) => ({ t, selected: state.sel.includes(j) }));
+    order.splice(p.to, 0, order.splice(p.i, 1)[0]);
+    state.shown = order.map((o) => o.t);
+    state.sel = order.map((o, j) => (o.selected ? j : -1)).filter((j) => j >= 0);
+    state.manual = true;
+  }
+  drawHand();
 }
 
 function seatPanel(view, r) {
@@ -708,7 +843,7 @@ function refresh() {
   if (turn && !legal.some((a) => a >= EXCHANGE)) actions.append(el("span", "hint", T("tapHint")));
   if (exchange) {
     actions.append(el("span", "hint", T("pick", { n: state.sel.length })));
-    const ok = actions.appendChild(button(T("confirm"), "ok", () => send(state.sel.map((i) => EXCHANGE + state.shown[i]))));
+    const ok = actions.appendChild(button(T("confirm"), "ok", () => send(state.sel.map((i) => EXCHANGE + state.shown[i]), [...state.sel])));
     ok.disabled = state.sel.length !== 3;
   } else if (view.phase === "VOID") {
     actions.append(el("span", "hint", T("chooseVoid")));
@@ -739,7 +874,7 @@ function showResult() {
   const view = state.view;
   const outer = openVeil();
   const head = outer.appendChild(el("div", "head"));
-  head.append(el("h2", "", `${T("over", { n: view.deal + 1 })} · ${T(result.exhausted ? "exhausted" : "threeWon")}`),
+  head.append(el("h2", "", `${T("over", { n: view.number })} · ${T(result.exhausted ? "exhausted" : "threeWon")}`),
     el("span", "ref", T("refLine", { x: signed(reference) })), el("span", "mine " + signClass(result.scores[0]), signed(result.scores[0])));
   const box = outer.appendChild(el("div", "body"));
 
