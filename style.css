@@ -160,5 +160,5 @@ img.tile.last { outline: 2.5px solid var(--red); outline-offset: -2px; animation
 #veil .buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; flex: none; }
 #veil ul { margin: 6px 0; padding-left: 1.2em; line-height: 1.6; color: var(--ink); font-size: 14px; }
 #veil li { margin: 2px 0; }
-#toast { position: absolute; left: 50%; bottom: 46%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.8);
+#toast { position: absolute; left: 50%; bottom: 34%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.8);
   padding: 8px 16px; border-radius: 999px; z-index: 30; font-size: 14px; pointer-events: none; white-space: nowrap; }
