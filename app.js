@@ -42,7 +42,7 @@ const TEXT = {
     hands: "已打局数", total: "总分", mean: "场均", wins: "胡牌局数",
     start: "开始第 {n} 局", resume: "继续第 {n} 局",
     howTitle: "怎么玩",
-    how: "每局的牌都是随机发的，打完自动记录，还会告诉你 AI 坐在你的位置打同一副牌能得多少分。想打几局都行，中途退出也没关系，下次回来接着打。",
+    how: "每局的牌都是随机发的，打完自动记录，还会告诉你 AI 坐在你的位置打同一副牌能得多少分。牌是由“种子”决定的，牌桌左上角会显示本局的种子：同一个种子永远发同一副牌，AI 看不到你的手牌和牌墙。不放心的话可以在开局前自己填种子。想打几局都行，中途退出也没关系，下次回来接着打。",
     board: "排行榜", player: "玩家", refCol: "AI 同牌场均", rate: "胡牌率", count: "局数",
     boardNote: "“AI 同牌场均”是 AI 坐在你的位置、打你打过的那些牌时的场均得分。",
     noBoard: "还没有人打完一局。",
@@ -53,7 +53,11 @@ const TEXT = {
     ranks: "一二三四五六七八九",
     dealer: "庄", voidOf: "缺{s}", won: "已胡", wall: "剩 {n} 张", deal: "第 {n} 局",
     speeds: ["AI 速度：慢", "AI 速度：中", "AI 速度：快", "AI 速度：极快"], exit: "退出",
-    more: "+30 秒", sort: "理牌",
+    more: "+30 秒", sort: "理牌", seed: "种子 {n}",
+    seedLabel: "自选种子（可不填）：同一个种子永远发同一副牌",
+    seedPh: "留空就随机发牌",
+    errors: { "you have already played this deal": "这个种子你已经打过了，换一个",
+      "a seed is a whole number from 0 to 1999999999": "种子要填 0 到 1999999999 之间的整数" },
     pick: "换三张：选三张同一花色的牌（{n}/3）",
     confirm: "确定",
     chooseVoid: "定缺：选一门不要的花色",
@@ -107,7 +111,7 @@ const TEXT = {
     hands: "Hands played", total: "Total", mean: "Per hand", wins: "Hands won",
     start: "Start hand {n}", resume: "Continue hand {n}",
     howTitle: "How it works",
-    how: "Every hand is a new random deal. The result is saved when the hand ends, and you are told what the AI scores in your seat on the same deal. Play as many hands as you like. You can leave at any time and continue later.",
+    how: "Every hand is a new random deal. The result is saved when the hand ends, and you are told what the AI scores in your seat on the same deal. A deal is fixed by its seed, which is shown at the top left of the table: the same seed always deals the same tiles, and the AI players see neither your hand nor the wall. You can enter a seed of your own before a hand. Play as many hands as you like. You can leave at any time and continue later.",
     board: "Leaderboard", player: "Player", refCol: "AI, same deals", rate: "Win rate", count: "Hands",
     boardNote: "\"AI, same deals\" is the mean score of the AI in your seat on the deals you played.",
     noBoard: "Nobody has finished a hand yet.",
@@ -118,7 +122,10 @@ const TEXT = {
     ranks: "123456789",
     dealer: "Dealer", voidOf: "no {s}", won: "Won", wall: "{n} tiles left", deal: "Hand {n}",
     speeds: ["AI speed: slow", "AI speed: medium", "AI speed: fast", "AI speed: instant"], exit: "Leave",
-    more: "+30 s", sort: "Sort",
+    more: "+30 s", sort: "Sort", seed: "seed {n}",
+    seedLabel: "Your own seed (optional): the same seed always deals the same tiles",
+    seedPh: "Leave empty for a random deal",
+    errors: {},
     pick: "Exchange: pick three tiles of one suit ({n}/3)",
     confirm: "Confirm",
     chooseVoid: "Choose the suit you give up",
@@ -354,7 +361,19 @@ function renderLobby() {
       const box = stats.appendChild(el("div", "stat"));
       box.append(el("b", cls, value), el("span", "", label));
     }
-    card.append(button(T(s.in_progress ? "resume" : "start", { n: s.next_hand }), "primary big", openTable));
+    let seedBox = null;
+    card.append(button(T(s.in_progress ? "resume" : "start", { n: s.next_hand }), "primary big",
+      () => openTable(seedBox && seedBox.value.trim() !== "" ? Number(seedBox.value) : undefined)));
+    if (!s.in_progress) {  // the player may name the seed of the next deal
+      card.append(el("label", "", T("seedLabel")));
+      seedBox = card.appendChild(el("input"));
+      seedBox.type = "number";
+      seedBox.inputMode = "numeric";
+      seedBox.min = 0;
+      seedBox.max = 1999999999;
+      seedBox.step = 1;
+      seedBox.placeholder = T("seedPh");
+    }
     const row = card.appendChild(el("div", "row"));
     row.style.marginTop = "10px";
     row.append(button(T("rules"), "", showRules), button(T("other"), "link", () => {
@@ -432,7 +451,12 @@ function closeVeil() {
 
 // ------------------------------------------------------------------ table: frames
 
-async function openTable() {
+// What the server says when it refuses, in the player's language if we have it.
+function refusal(message) {
+  return T("errors")[message] || message;
+}
+
+async function openTable(seed) {
   state.screen = "table";
   state.view = null;
   state.final = null;
@@ -446,9 +470,9 @@ async function openTable() {
   layout();
   closeVeil();
   stage.replaceChildren();
-  const reply = await api("/api/start", { name: state.name });
+  const reply = await api("/api/start", seed === undefined ? { name: state.name } : { name: state.name, seed });
   if (epoch !== state.epoch) return;
-  if (reply.error) { toast(reply.error, 3000); return openLobby(); }
+  if (reply.error) { toast(refusal(reply.error), 3500); return openLobby(); }
   play(reply);
 }
 
@@ -596,7 +620,8 @@ function show(view) {
 
   const top = table.appendChild(el("div"));
   top.id = "top";
-  top.append(el("b", "", T("deal", { n: view.number })), el("span", "", T("wall", { n: view.wall })), el("span", "grow"),
+  top.append(el("b", "", T("deal", { n: view.number })), el("span", "", T("seed", { n: view.deal })),
+    el("span", "", T("wall", { n: view.wall })), el("span", "grow"),
     button(T("speeds")[state.speed], "", (e) => {
       state.speed = (state.speed + 1) % SPEEDS.length;
       localStorage.setItem("scmj.speed", state.speed);
@@ -875,7 +900,7 @@ function showResult() {
   const outer = openVeil();
   const head = outer.appendChild(el("div", "head"));
   head.append(el("h2", "", `${T("over", { n: view.number })} · ${T(result.exhausted ? "exhausted" : "threeWon")}`),
-    el("span", "ref", T("refLine", { x: signed(reference) })), el("span", "mine " + signClass(result.scores[0]), signed(result.scores[0])));
+    el("span", "ref", `${T("seed", { n: view.deal })} · ${T("refLine", { x: signed(reference) })}`), el("span", "mine " + signClass(result.scores[0]), signed(result.scores[0])));
   const box = outer.appendChild(el("div", "body"));
 
   const reasonsOf = (r) => {  // what the settlement of an empty wall found about seat r
@@ -916,7 +941,7 @@ function showResult() {
   if (parts.length) box.append(el("div", "pay", T("yours") + parts.join("　")));
 
   const buttons = outer.appendChild(el("div", "buttons"));
-  buttons.append(button(T("lobby"), "", openLobby), button(T("next"), "primary", openTable));
+  buttons.append(button(T("lobby"), "", openLobby), button(T("next"), "primary", () => openTable()));
 }
 
 // ------------------------------------------------------------------ start
